@@ -4,12 +4,12 @@ section: Workflows
 sectionOrder: 5
 order: 3
 published: true
-updated: 2026-10-13
-summary: Connect a brokerage account, deploy a portfolio group to trade it, and monitor and manage the operation that results.
-keywords: live trading, paper trading, broker, Broker, connect broker, deploy, operation, orders, reconciliation, monitoring, end of day
+updated: 2026-11-30
+summary: Connect a brokerage account, set how it's split across your portfolio groups by share of its total value, and monitor and manage the operations that result.
+keywords: live trading, paper trading, broker, Broker, connect broker, allocation, deploy, operation, orders, reconciliation, monitoring, end of day
 ---
 
-Live trading is the last stretch of the workflow: you link your brokerage account to Fintela, point a [portfolio group](/docs/portfolio-groups) at it with a capital figure, and start an operation that sends your account the orders that keep it on that group's daily target weights. The unit you deploy is called an **operation**: one portfolio group running against one broker connection, with its own capital, its own status, and its own rebalance clock. Everything on this page moves money, or decides whether money moves, so read the prerequisites before you connect anything.
+Live trading is the last stretch of the workflow: you link your brokerage account to Fintela, then set, in one place per account, what share of the account's **total value** each of your [portfolio groups](/docs/portfolio-groups) should hold. Fintela sends your account the orders that reach those shares and keep each group on its daily target weights. Each group running on a connection is an **operation**: it has its own status and its own rebalance clock, and its size is its share of the account, not a fixed dollar figure you set per group. Everything on this page moves money, or decides whether money moves, so read the prerequisites before you connect anything.
 
 > [!CAUTION] This places real orders
 > An operation submits orders to your brokerage account through your own credentials. Fintela does not guarantee any trading outcome, and a backtest is not a forecast. Validate on a paper connection first: the workflow is identical to live.
@@ -33,7 +33,7 @@ A brokerage connection belongs to your organization: it has at most one per brok
 | **Admin**, **Manager** | no | yes | no |
 | **Analyst** | no (sees it) | no | no |
 
-"Manage" covers connecting, replacing credentials, removing the connection, its per account limits and halting it. "Trade" is every action that sends orders, or can lead to them: deploying, launching, pausing, resuming, stopping, rebalancing, setting a loss limit and acknowledging drift. Editing a portfolio group that's already trading counts as trading on the accounts it trades on.
+"Manage" covers connecting, replacing credentials, removing the connection, its per account limits and halting it. "Trade" is every action that sends orders, or can lead to them: deploying, applying an allocation, pausing, resuming, stopping, rebalancing and acknowledging drift. Editing a portfolio group that's already trading counts as trading on the accounts it trades on.
 
 > [!NOTE] Members must be built directly in Fintela
 > Every member of a group you want to trade live has to support Fintela's daily automatic updates, and for live trading, that means it has to be built with Fintela's own strategy editor. A portfolio built on an [external strategy](/docs/external-strategies) is rejected everywhere in this flow. External **risk managers** are different: they're consulted as part of the daily update inside a live operation, even though the editor doesn't currently let you save one; see [execution modes](/docs/execution-modes).
@@ -42,7 +42,7 @@ A brokerage connection belongs to your organization: it has at most one per brok
 
 Broker connections live on the **Integrations** page (left sidebar → **Integrations**), in the section titled **Broker connections**. Connecting your brokerage account lets Fintela transmit your live operations' orders to it, at your direction. Your credentials are envelope encrypted with AWS KMS.
 
-Connecting asks for [two-step login](/docs/account-setup#two-step-login) first, like every other action that can move money: rotating a connection's credentials or changing its per account limits; **Deploy live**, and creating, launching, resuming or rebalancing an operation, or changing its execution settings; changing how a portfolio group that's already trading is set up; acknowledging position drift, or a **Broker records don't match** or **Rebalance held for a price check** alert, since either lets the operation trade again; setting a [loss limit](#deploy-one-portfolio-and-its-loss-limit) to **Sell everything**; and resuming trading after a halt. Getting out never asks for it: **Pause**, **Stop**, **Force stop** and **Stop all trading** stay available even if you've lost the phone with your authenticator app.
+Connecting asks for [two-step login](/docs/account-setup#two-step-login) first, like every other action that can move money: rotating a connection's credentials or changing its per account limits; **Deploy live**, and applying an allocation, resuming or rebalancing an operation, or changing its execution settings; changing how a portfolio group that's already trading is set up; acknowledging position drift, or a **Broker records don't match** or **Rebalance held for a price check** alert, since either lets the operation trade again; and resuming trading after a halt. Getting out never asks for it: **Pause**, **Stop**, **Force stop** and **Stop all trading** stay available even if you've lost the phone with your authenticator app.
 
 ### The connect dialog
 
@@ -120,84 +120,89 @@ Paper trading runs the entire pipeline (the same weights, the same order plannin
 
 A connection is unique per environment, and an operation is unique per group and connection pair: so once real-money trading is open to you, the same portfolio group can run paper and live side by side, each on its own connection.
 
-## Deploy a portfolio group
+## Set your account's allocation
 
-There are two ways to deploy a portfolio group, and they lead to the same place. A single portfolio also has a **Deploy live** of its own: see [deploying one portfolio](#deploy-one-portfolio-and-its-loss-limit).
+A brokerage account on this engine **takes a share of its total value, not a dollar amount**: rather than give each portfolio group its own capital, you set, in one place per account, what percentage of the account each group should hold. Fintela sizes and sends the orders that reach those shares, and keeps each group on its daily target weights until you change the allocation again.
 
-| Entry point | Where | What happens |
+### The account's allocation
+
+Every portfolio group you put on an account appears in that account's **allocation**, each with its **share of the account's total value**, what it holds today, what the share works out to, and whether reaching it buys or sells. You open the allocation from any of these:
+
+| Entry point | Where | What it does |
 |---|---|---|
-| **Deploy live** | A row action on the Portfolio Groups registry, or the bulk action with several groups selected | Creates the operation **and** launches it in one step. Disabled if the group has no members: *"This group has no portfolios to allocate."* |
-| **Trade with your brokerage** | The group's own **Operations** tab | Creates the operation as a **draft** only: you launch it yourself afterward from the operation's row |
+| **Deploy live** | A row action on the Portfolio Groups registry, or the bulk action with several groups selected | Adds the group (or groups) to an account's allocation and asks you to set its share. Disabled if a group has no members: *"This group has no portfolios to allocate."* |
+| **Trade with your brokerage** | The group's own **Operations** tab | The same, for the account you pick |
+| **Deploy live** on a single portfolio | Its row in the Portfolios dashboard and in Portfolio Manager | *"Fintela gives {{name}} a group of its own, so you can set its share in the account's allocation."* |
+| **Change allocation** | On a group's operation card | Reopens the allocation on that account and group, to change its share |
 
-Either dialog only asks for what the group doesn't already carry: the group itself owns the allocation method, the rebalance cadence, the execution policy, and the protective exits. The fields below are from the **Trade with your brokerage** dialog; the registry's one step **Deploy portfolio group** dialog asks for the same connection, capital (per group) and name, without the execution override.
+You can still set a per-operation **execution override** (order type, time in force, and a limit offset for limit orders) where you give a group its share. Applying an allocation sends the orders on the next cycle; a group's card then shows its share of the account and **Change allocation**, and keeps **Pause**, **Resume** and **Stop**. If you haven't connected an account yet, the flow asks you to add one on **Integrations** → **Broker connections** first.
 
-| Field | Label | Rule |
-|---|---|---|
-| Connection | **Brokerage account** | Only active connections appear, defaulting to the first. Each option shows the connection's name and its environment |
-| Capital | **Capital to trade ($)** | Minimum $1, in $100 increments. Must be greater than zero |
-| Name | **Name (optional)** | A free text label: placeholder example: **Paper $10k** |
-| Execution override | **Override execution policy for this operation** | Off by default. When on: **Order type** (market or limit), **Time in force** (day or good till cancelled), and a **Limit offset (bps)** for limit orders |
+Three things follow from sizing by total value:
 
-With no active connection, the dialog shows a guided empty state titled **Connect your brokerage account**, asking you to link your brokerage account before you can trade this portfolio group: add the connection on **Integrations** → **Broker connections**, then come back.
+- **The total value is your whole account.** It's the account's equity — cash plus the value of every position, including what you hold on your own — read from your broker at the moment you apply a change, not polled through the day.
+- **Shares need not add up to 100%.** Leave part of the account uninvested and it stays as cash.
+- **Between changes, each group compounds on its own.** Fintela follows its members' daily moves and doesn't pull a group back to its share until you change the allocation, add or remove a group, or rebalance.
 
-Creating an operation does not trade. The dialog's own footer says so: *Next: review it, then **Launch** to send your first orders.* The confirm button reads **Create operation**.
+### What the allocation does with your money
 
-> [!CAUTION] Launch is the irreversible step
-> **Launch** flips the operation to Active, and the initial buy you authorize goes to your broker on the next cycle. The confirmation dialog is titled **Launch operation** with the body *"The initial buy you are authorizing is sent to your broker on the next cycle."* Nothing before this point sends an order.
-
-More detail on these fields, and on what each deploy outcome means, is covered on the [Portfolio Groups](/docs/portfolio-groups) page.
-
-### Deploy one portfolio, and its loss limit
-
-A portfolio has a **Deploy live** action of its own, on its row in the Portfolios dashboard and in Portfolio Manager. Its dialog, **Deploy {{name}} live**, puts that one portfolio to work on the brokerage account you choose, in a group of its own, and launches it: its first orders follow without a further click. A portfolio that isn't on your watchlist yet starts after that night's daily update. The dialog's steps are **Settings**, **Account & capital**, **Loss limit** and **Confirm**.
-
-The **Loss limit** step sets **Loss limit (% drawdown from peak)**, how far the operation's equity may fall below its peak, and **When it is reached**, what happens then. Leave the percentage empty for no limit.
-
-| When it is reached | What happens |
+| You do this | What Fintela does |
 |---|---|
-| **Notify me (in-app)** | The default. Nothing changes at your broker; you get an in-app alert |
-| **Stop rebalancing (keep positions)** | The operation is paused: its positions are kept and no more orders are sent. Resuming asks you to acknowledge the breach first |
-| **Sell everything** | The operation is stopped, and the orders that sell every position it holds (nothing else in your account) go out without a further click. The limit is judged after the close, so they fill as your broker's sessions allow. Choosing it asks for [two-step login](/docs/account-setup#two-step-login) |
+| **Change a share, add or remove a group, or rebalance** | The next cycle buys and sells to reach the shares you set |
+| **Pause or stop a group** | What it held is sold to cash and stays there; it is not spread across the other groups |
+| **Sell one of a group's holdings yourself** | It is bought back at the next adjustment, so the group stays on its weights — unless the account's repurchase setting is off |
+| **Deposit money at your broker** | It stays as cash until you invest it; Fintela doesn't read deposits or put them to work on its own |
+| **Take money out** | Lower a share or reduce a group first, then withdraw the cash: Fintela never sells on its own to cover a withdrawal |
 
-The limit is judged once a day, every calendar day (weekends included), after 23:00 UTC, on the operation's capital plus its profit or loss, with what it holds valued at your broker's prices, and only on a day Fintela's records match your broker's. Once it's reached, you acknowledge it before the operation can resume or take a manual rebalance. The portfolio's **Status** tab shows the limit, and that's where you acknowledge a breach.
+> [!CAUTION] The first allocation sells what the account held
+> Applying an allocation to an account for the **first time** sells what it was already holding outside your groups, and closes any short positions it holds outside them, so your groups start clean and the account's whole value is put to work as you set it. Confirming asks you to tick that you understand — *"I understand that this first allocation sells what the account holds outside my groups, and closes its short positions outside them."* — and for [two-step login](/docs/account-setup#two-step-login). It leaves alone what Fintela can't trade for you: options and other asset classes, symbols not on record, assets that can't be traded, crypto while it's off, symbols awaiting a possible split or other corporate action, and shares committed to your own open orders.
 
-### What the launch preflight checks
+> [!NOTE] Applying an allocation is a standing instruction
+> When you apply an allocation you give a **standing instruction** in advance: on each market day Fintela sends the orders that keep the account on the shares you set — buying back into a group what you sold out of it, and selling to raise the cash a group's share needs — without asking again each day. You tick that you understand these orders move real money on their own, and the tick is recorded with the allocation it came with. You can change or remove the allocation whenever you like; Fintela never raises a share, nor sells to cover money you take out, on its own.
 
-Creating an operation runs a light check; **launching** runs the full one; and **resuming** reruns the safety critical part of it. If a check fails, you'll see a message naming exactly what to fix: nothing is created or started partially.
+More detail on portfolio groups and their settings is on the [Portfolio Groups](/docs/portfolio-groups) page.
 
-| Check | Fails when | Create | Launch | Resume |
-|---|---|---|---|---|
-| Connection | The connection isn't active, or isn't yours | yes | N/A | N/A |
-| Capital | The capital amount isn't greater than zero | yes | N/A | N/A |
-| Capital limit | The capital amount exceeds this connection's trading limit | N/A | yes | N/A |
-| Duplicate | The group already has an operation on this connection | yes | N/A | N/A |
-| Membership | The group has no active members | yes | yes | N/A |
-| Execution mode | A member's strategy runs outside Fintela's daily automatic updates | yes | yes | N/A |
-| Daily update | Daily update is switched off on the group | yes | yes | yes |
-| Daily schedule | A member isn't scheduled for daily updates | N/A | yes | yes |
-| Freshness | A member's data is out of date | N/A | yes | yes |
-| Meta portfolios | A portfolio built from other portfolios hasn't yet been flattened into individual holdings | N/A | yes | yes |
-| Shorts | A member holds a short crypto position, or a short equity position on an account not enabled for short selling | N/A | yes | yes |
-| Endpoint security | A member's external risk manager can only be reached over an unencrypted connection | N/A | yes | yes |
-| Execution config | The order type or time in force you've chosen isn't supported for rebalancing | yes, for a per operation override | yes, for the effective setting | N/A |
+### Deploy one portfolio
 
-The split matters: a group can be edited between create and launch, so daily update being on when you created the operation is no guarantee it's still on by the time you launch. Freshness and scheduling only matter at the moment capital actually goes out, which is why they're checked at launch. Resume shares the same safety checks, so a member that drifted into an unusable or stale state while the operation was paused can't be silently reactivated.
+A portfolio has a **Deploy live** action of its own, on its row in the Portfolios dashboard and in Portfolio Manager. It gives that one portfolio a group of its own and adds it to the brokerage account's allocation, where you set its share: *"Fintela gives {{name}} a group of its own, so you can set its share in the account's allocation."* A portfolio that isn't on your watchlist yet starts after that night's daily update.
+
+> [!NOTE] Loss limits aren't on these accounts yet
+> A per-operation **loss limit** (an automatic exit at a drawdown you set) isn't available yet on an account that takes a share of its total value, so the field is left empty. The manual exits always work: **Pause** and **Stop** on the operation, and **Stop all trading** on all your accounts at once.
+
+### What applying an allocation checks
+
+Applying an allocation (and resuming a paused group) runs safety checks before any order goes out. If one blocks a group, you'll see a message naming exactly what to fix; nothing is applied partially, and the other groups still go through.
+
+| Check | Blocks a group when |
+|---|---|
+| Connection | The connection isn't active, or isn't yours |
+| Membership | The group has no active members |
+| Execution mode | A member's strategy runs outside Fintela's daily automatic updates |
+| Daily update | Daily update is switched off on the group |
+| Daily schedule | A member isn't scheduled for daily updates |
+| Freshness | A member's data is out of date |
+| Meta portfolios | A portfolio built from other portfolios hasn't yet been flattened into individual holdings |
+| Shorts | A member holds a short crypto position, or a short equity position on an account not enabled for short selling |
+| Endpoint security | A member's external risk manager can only be reached over an unencrypted connection |
+| Execution config | The order type or time in force you've chosen (in a per-operation override) isn't supported for rebalancing |
+| Funding | The account can't yet pay for every group's full share: it buys what the cash covers, cut proportionally across groups, and tells you *"Some groups cannot take their share now."* What you hold on your own is never sold to fund it |
+
+Resuming a paused group reruns the safety-critical checks, so a member that drifted into an unusable or stale state while the group was paused can't be silently reactivated.
 
 Three things deserve a closer look:
 
-- **Roles.** Launching, pausing, resuming, stopping, force stopping, rebalancing or acknowledging drift on an operation takes a role that trades on its account: on a paper account the Owner, an Admin or a Manager; on a real money account the Owner alone. Being able to see a portfolio group or an operation is not the same as being able to trade it.
-- **Shorting.** Fintela periodically checks whether your brokerage account is approved for short selling. If that's confirmed disabled, launching a group that holds short equity is blocked. If it hasn't been checked yet, the launch isn't blocked on this basis alone: but an order that would open a disallowed short is still rejected the moment it's actually placed, so you're protected either way.
-- **Unencrypted risk manager endpoints.** If a member's external risk manager can only be reached over an unencrypted connection, the launch attempt itself surfaces a dialog titled **This endpoint is unencrypted**, with a checkbox reading **I understand, and I accept the risk for this operation** and an action labeled **Trade anyway**. You have to accept this every single time (it's never remembered) so an insecure setup can never quietly launch trades without your active consent.
+- **Roles.** Applying an allocation, pausing, resuming, stopping, force stopping, rebalancing or acknowledging drift takes a role that trades on the account: on a paper account the Owner, an Admin or a Manager; on a real-money account the Owner alone. Being able to see a portfolio group or an operation is not the same as being able to trade it. On a live account, applying an allocation also asks you to acknowledge the standing instruction and for two-step login.
+- **Shorting.** Fintela periodically checks whether your brokerage account is approved for short selling. If that's confirmed disabled, applying an allocation that holds short equity is blocked. If it hasn't been checked yet, it isn't blocked on this basis alone: but an order that would open a disallowed short is still rejected the moment it's actually placed, so you're protected either way.
+- **Unencrypted risk manager endpoints.** If a member's external risk manager can only be reached over an unencrypted connection, applying surfaces a dialog titled **This endpoint is unencrypted**, with a checkbox reading **I understand, and I accept the risk for this operation** and an action labeled **Trade anyway**. You have to accept this every single time (it's never remembered) so an insecure setup can never quietly trade without your active consent.
 
 ## What an operation is
 
 An operation is the pairing of one portfolio group with one broker connection: think of it as "this group, trading through this account." A group can have at most one operation per connection.
 
-For each operation, Fintela tracks things like its name, the capital assigned to it, its current status and the status you've asked for, when it last rebalanced, when it's next due, and any execution settings you've overridden specifically for it.
+For each operation, Fintela tracks things like its name, its share of the account, its current status and the status you've asked for, when it last rebalanced, when it's next due, and any execution settings you've overridden specifically for it.
 
 | Status | Meaning |
 |---|---|
-| **Draft** | Created, never launched. No capital at work |
+| **Draft** | Added, not yet in an applied allocation. Nothing at work |
 | **Active** | Trading: rebalances and daily syncs run |
 | **Paused** | Positions held, automatic rebalancing stopped |
 | **Stopped** | Liquidated and finished. History is kept |
@@ -209,7 +214,7 @@ Fintela tracks two things for every operation: what you've asked for, and what's
 ```text
    ┌──────────────────── Re-initiate ─────────────────┐
    │                                                  │
-   ▼           Launch                     Stop        │
+   ▼           Apply                      Stop        │
  DRAFT ────────────────────► ACTIVE ────────────────► STOPPED
                               │  ▲                     ▲
                         Pause │  │ Resume       Stop   │
@@ -217,23 +222,23 @@ Fintela tracks two things for every operation: what you've asked for, and what's
                              PAUSED ───────────────────┘
 ```
 
-Trying an action that doesn't make sense for an operation's current state is refused with a clear explanation of why. The only way from Draft to Active is through Launch itself: there's no shortcut.
+Trying an action that doesn't make sense for an operation's current state is refused with a clear explanation of why. The only way from Draft to Active is by applying the account's allocation: there's no shortcut.
 
 | Action | Effect on positions |
 |---|---|
-| **Launch** | Sends the initial buy you authorize to your broker |
+| **Apply allocation** | Sends the orders that move each group to the share you set |
+| **Change allocation** | Reopens the allocation to change a group's share; the next cycle trades to the new shares |
 | **Pause** | Keeps every position; stops automatic rebalancing |
-| **Resume** | Rebalances back into the market |
+| **Resume** | Rebalances back to the group's share |
 | **Stop** | Liquidates the positions this operation opened, then seals it |
 | **Force stop** | Marks the operation Stopped locally. **Positions are not sold** |
-| **Re initiate** | Returns a stopped operation to Draft so it can be launched again; history is kept |
-| **Rebalance** | Requests an immediate recompute; carried out on the next check in |
+| **Rebalance** | Re-applies the same allocation at today's value, on the next check in |
 
 > [!CAUTION] Stop liquidates; Force stop does not
 > **Stop** sells what this operation bought and is final. **Force stop** exists only for when the connection is revoked or erroring, so your Stop's sell orders genuinely can't reach your broker: it clears the operation locally and leaves your broker positions exactly as they are. Its own warning is explicit: *"Your broker positions are **NOT** sold. Close any open positions manually in your brokerage."* If the connection is healthy, Force stop is blocked: you'll be told to use Stop instead, since Stop is what actually gets you out of the positions.
 
 > [!NOTE] The exit is never locked by your plan
-> Only actions that add exposure require the live trading feature on your plan: connecting a brokerage account, creating an operation, launching, and resuming to Active. Pausing, stopping, force stopping, and returning to Draft stay available on every plan, so you can always get out.
+> Only actions that add exposure require the live trading feature on your plan: connecting a brokerage account, applying an allocation, and resuming to Active. Pausing, stopping and force stopping stay available on every plan, so you can always get out.
 
 Manual rebalance carries two limits, both designed to keep the platform stable when you're active:
 
@@ -244,7 +249,7 @@ Manual rebalance carries two limits, both designed to keep the platform stable w
 
 ## How orders reach the broker
 
-Your operation's orders are sent automatically, on the schedule you set and when you act on it (the protective exits you configured included, resting at your broker until they fire), and when a [loss limit](#deploy-one-portfolio-and-its-loss-limit) you set to **Sell everything** is reached. Only one process ever sends them at a time. That's a deliberate safety guarantee: your account can never receive conflicting orders from two processes at once, even during a routine update on Fintela's side.
+Your operation's orders are sent automatically, on the schedule you set and when you act on it (the protective exits you configured included, resting at your broker until they fire). Only one process ever sends them at a time. That's a deliberate safety guarantee: your account can never receive conflicting orders from two processes at once, even during a routine update on Fintela's side.
 
 ### How often Fintela checks in
 
@@ -261,7 +266,7 @@ Every check in also clears out stale orders and tidies up ones that failed for g
 
 ### One trading cycle, step by step
 
-A cycle runs when you launch an operation, when a scheduled rebalance comes due, when you request a manual rebalance, or as a **daily sync**: a lighter pass that follows each member's own day to day moves without recomputing the group's target weights from scratch. Every cycle works through the same sequence:
+A cycle runs when you apply an allocation, when a scheduled rebalance comes due, when you request a manual rebalance, or as a **daily sync**: a lighter pass that follows each member's own day to day moves without recomputing the group's target weights from scratch. Every cycle works through the same sequence:
 
 1. If there's unresolved position drift on the operation, nothing is planned until you acknowledge it.
 2. If the previous cycle is still settling, this one is skipped and retried on the next check in.
@@ -278,7 +283,7 @@ A cycle runs when you launch an operation, when a scheduled rebalance comes due,
 
 Two things about this sequence are worth remembering, because they explain most of what you'll see in the Orders tab.
 
-**Sells first, buys held.** When a rebalance sells some things and buys others, the sells (and any buy that closes a short position) go out right away. The new buys, though, are logged with a status of **Awaiting funds**, reserved, not yet sent. They're released and submitted as that same cycle's sell proceeds settle, plus whatever capital in the operation hasn't been put to work yet. This keeps every operation's spending strictly within its own assigned capital, even when several of your operations share the same brokerage account: one operation can never spend another's cash. A buy still waiting for funds after about 5 minutes is cancelled rather than left to draw on the account's shared buying power.
+**Sells first, buys held.** When a rebalance sells some things and buys others, the sells (and any buy that closes a short position) go out right away. The new buys, though, are logged with a status of **Awaiting funds**, reserved, not yet sent. They're released and submitted as that same cycle's sell proceeds settle, plus whatever of the operation's share hasn't been put to work yet. This keeps every operation's spending strictly within its own share of the account, even when several of your operations share the same brokerage account: one operation can never spend another's cash. A buy still waiting for funds after about 5 minutes is cancelled rather than left to draw on the account's shared buying power.
 
 **Your order type setting is a ceiling, not a script.** Orders that must fill (a sell to free up cash, closing a short position, or any crypto order) are always sent as market orders. A regular long buy, on the other hand, is always sent as a limit order priced with a small buffer above the current reference price, so it's very likely to fill immediately while capping the worst price you could actually pay. If you configured Market for the operation, that buffer defaults to 1%; if you set a specific limit offset instead, that's the buffer used.
 
@@ -316,14 +321,14 @@ These are platform level safety limits, shown for reference in the **Trading Lim
 
 The card's own description is the rule: *"Platform wide defaults applied to every order an account places. These defaults are set by your Fintela administrator and can't be changed from this page; a connection can override them under Per account overrides below, and an override replaces the default shown here for that connection."*
 
-**Per account overrides** let you set **Max per order ($)** and **Max per batch ($)** for a single connection: tighter or looser than the platform default. Leave a field blank to use the default; entering zero or a negative amount isn't allowed. This interacts with launch: an operation whose capital exceeds the connection's effective limit is refused at launch, with a message naming both figures and telling you to lower the capital or raise the connection's limit.
+**Per account overrides** let you set **Max per order ($)** and **Max per batch ($)** for a single connection: tighter or looser than the platform default. Leave a field blank to use the default; entering zero or a negative amount isn't allowed. An override takes effect on the next cycle, for every order that connection places.
 
 > [!NOTE] Emergency exits are never capped
 > A Stop liquidation ignores the kill switch and the per batch cap, and the per order cap doesn't touch it either. Every order in a Stop is closing an existing position, sized exactly to what it's closing: capping it could leave you stuck holding (or short) a position you were trying to exit, and an open short position that can't be closed carries unlimited risk.
 
 ## Monitoring an operation
 
-The Operations tab lists every operation on the group. Each row shows its name or connection, the connection and capital, **Last rebalanced:** with a date, and a **Next:** date once one is known. The next due date stays blank until the operation has actually rebalanced once, if the group doesn't rebalance on a schedule, or if the next scheduled date isn't a known trading day yet.
+The Operations tab lists every operation on the group. Each row shows its name or connection, the connection and its share of the account, **Last rebalanced:** with a date, and a **Next:** date once one is known. The next due date stays blank until the operation has actually rebalanced once, if the group doesn't rebalance on a schedule, or if the next scheduled date isn't a known trading day yet.
 
 Expanding a row reveals five read only tabs.
 
@@ -337,7 +342,7 @@ Expanding a row reveals five read only tabs.
 
 Two of these are worth a closer look.
 
-**Activity is recorded at the same instant as the change it describes.** Launching an operation logs who started it in the very same step as flipping it live: if that record can't be written, the action doesn't happen either. That's what makes the Activity log a trustworthy account of everything that happened.
+**Activity is recorded at the same instant as the change it describes.** Applying an allocation logs who did it in the very same step as the operation goes live: if that record can't be written, the action doesn't happen either. That's what makes the Activity log a trustworthy account of everything that happened.
 
 **Positions shows this portfolio group only.** It comes from Fintela's own record of what this operation's orders bought, not from your brokerage account, so it still loads when the connection is revoked or your broker is unreachable. Its caption says so: *"Only the shares your orders for this portfolio group bought, valued at Fintela's closing prices. Shares you hold in the same account outside this group are not shown — unless you acknowledged a position drift, which adds the account's quantity to this group."* The columns are **Symbol**, **Side**, **Qty**, **Last close**, **Value** and **Weight**, under **Long** and **Net** totals (plus **Short**, when the group holds a short). Anything else in the account, like a sibling operation's holdings or shares you bought directly at your broker, isn't shown here unless a drift you acknowledged brought it in: check your brokerage account for those. Before the group holds anything, the tab reads **This portfolio group doesn't hold anything yet.**
 
@@ -384,7 +389,7 @@ On the same daily cadence, and checked separately so a reconciliation issue neve
 Notifications go to the person who **connected the brokerage account**, not to whoever created the group, since a group is visible to your whole organization.
 
 > [!NOTE] The digest number is a modeled figure
-> The percentage is calculated from your operation's total value at the start and end of each period, using only days where every member has a value, so each member is weighted by whatever starting capital its source trial happened to have. The dollar figure is that percentage applied to the operation's capital. That's not the same basis as the group's allocation- and rebalance aware performance chart in [Portfolio Manager](/docs/portfolio-manager), and the two figures can disagree. Neither one is your brokerage account statement: for the actual realized figures, read the **Orders** and **Reconciliation** tabs.
+> The percentage is calculated from your operation's total value at the start and end of each period, using only days where every member has a value, so each member is weighted by whatever starting capital its source trial happened to have. The dollar figure is that percentage applied to the operation's value. That's not the same basis as the group's allocation- and rebalance aware performance chart in [Portfolio Manager](/docs/portfolio-manager), and the two figures can disagree. Neither one is your brokerage account statement: for the actual realized figures, read the **Orders** and **Reconciliation** tabs.
 
 ## Emergency controls
 
