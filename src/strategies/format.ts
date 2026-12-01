@@ -14,3 +14,7 @@ export const formatDate = (iso: string): string =>
     new Date(`${iso}T00:00:00Z`),
   );
 
+
+/** `Nov 2026` from `YYYY-MM-DD`, in UTC. */
+export const formatMonth = (iso: string): string =>
+  new Intl.DateTimeFormat('en-US', { month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${iso}T00:00:00Z`));

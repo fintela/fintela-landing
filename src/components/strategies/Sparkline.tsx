@@ -1,5 +1,5 @@
 import { Box } from '@mui/material';
-import { palette, soft } from '../../theme/tokens';
+import { fonts, palette, soft } from '../../theme/tokens';
 
 const PAD_X = 3;
 const PAD_Y = 4;
@@ -18,12 +18,15 @@ export const Sparkline = ({
   width = 112,
   height = 30,
   fluid = false,
+  axis,
 }: {
   values: number[];
   label: string;
   width?: number;
   height?: number;
   fluid?: boolean;
+  /** Month/year captions under the curve: where it starts and where it ends. */
+  axis?: { from: string; to: string };
 }) => {
   if (values.length < 2) return null;
   const low = Math.min(0, ...values);
@@ -36,7 +39,7 @@ export const Sparkline = ({
   const zero = y(0).toFixed(1);
   const down = values[last] < 0;
 
-  return (
+  const svg = (
     <Box
       component="svg"
       role="img"
@@ -67,6 +70,23 @@ export const Sparkline = ({
         vectorEffect="non-scaling-stroke"
       />
       <circle cx={x(last).toFixed(1)} cy={y(values[last]).toFixed(1)} r={2.4} fill="currentColor" />
+    </Box>
+  );
+  if (!axis) return svg;
+  const labelSx = { fontFamily: fonts.sans, fontSize: '0.66rem', letterSpacing: '0.02em', lineHeight: 1, color: soft.textSecondary, whiteSpace: 'nowrap' } as const;
+  return (
+    <Box sx={{ display: 'grid', gap: 0.5, width: fluid ? '100%' : width }}>
+      {svg}
+      <Box aria-hidden sx={{ display: 'flex', justifyContent: 'space-between', px: `${PAD_X}px`, borderTop: `1px solid ${palette.border}`, pt: 0.5 }}>
+        <Box component="span" sx={labelSx}>
+          {axis.from}
+        </Box>
+        {axis.to !== axis.from && (
+          <Box component="span" sx={labelSx}>
+            {axis.to}
+          </Box>
+        )}
+      </Box>
     </Box>
   );
 };

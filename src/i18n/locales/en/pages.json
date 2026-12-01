@@ -1693,16 +1693,22 @@
     },
     "board": {
       "caption": "Published strategies",
-      "sortLabel": "Sort by",
+      "sortBy": "Sort by {{column}}",
+      "unranked": "Not ranked yet",
       "columns": {
+        "rank": "#",
+        "strategy": "Strategy",
+        "curve": "Since deployment",
+        "published": "Published",
         "totalReturn": "Return",
-        "sharpe": "Sharpe"
+        "sharpe": "Sharpe",
+        "maxDrawdown": "Max DD",
+        "alpha": "Alpha",
+        "beta": "Beta"
       },
-      "cardLabel": "Strategy by {{author}}",
-      "by": "by {{author}}",
       "curveLabel": "Equity curve, {{value}} since deployment",
       "count": "{{total}} published strategies. Metrics as of {{date}}.",
-      "footnote": "Every figure comes from the strategy's model portfolio, not from a brokerage statement, and is measured from the day the strategy was deployed. Strategies deployed for under 30 days are listed last. Past performance does not guarantee future results. This list is information, not investment advice."
+      "footnote": "Every figure comes from the strategy's model portfolio, not from a brokerage statement, and is measured from the day the strategy was deployed. Alpha and beta are measured against the default benchmark for the strategy's asset class, and are blank where there is none. Strategies deployed for under 30 days are listed last. Past performance does not guarantee future results. This list is information, not investment advice."
     },
     "funding": {
       "eyebrow": "Fintela Funding",

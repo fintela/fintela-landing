@@ -43,10 +43,10 @@ export const absoluteUrl = (path: string): string => {
  * structured data cannot drift apart.
  */
 export const SOCIAL_PROFILES = {
-  linkedin: 'https://www.linkedin.com/company/fintela-financial-intelligence',
+  linkedin: 'https://www.linkedin.com/company/fintela-io/',
   x: 'https://x.com/fintela_io',
   instagram: 'https://www.instagram.com/fintela.io',
-  youtube: 'https://www.youtube.com/@fintela-official',
+  youtube: 'https://www.youtube.com/@fintela-io',
   github: 'https://github.com/fintela',
 } as const;
 
