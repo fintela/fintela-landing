@@ -4,16 +4,17 @@ section: Artificial Intelligence
 sectionOrder: 6
 order: 4
 published: true
-updated: 2026-11-03
-summary: Connect Claude Code or claude.ai to Fintela over MCP. Your agent reads study verdicts, validates an external strategy server and proposes. A person confirms each proposal in the app.
-keywords: mcp, model context protocol, claude, claude code, claude.ai, connector, agent, oauth, proposals, external strategy, credential, bearer, benchmark, eligibility, daily updates
+updated: 2026-12-02
+summary: Connect Claude Code or claude.ai to Fintela over MCP. Your agent reads study verdicts, your library and managed portfolios, validates a strategy server you run, and proposes strategies, studies, baskets and graduations. A person confirms each proposal in the app.
+keywords: mcp, model context protocol, claude, claude code, claude.ai, connector, agent, oauth, proposals, external strategy, credential, bearer, benchmark, eligibility, daily updates, baskets, portfolios, managed portfolios, graduation, asset groups
 ---
 
 Fintela runs an MCP server at `https://mcp.fintela.io/mcp`. Connect your own agent (Claude Code or
-claude.ai) and it can read your organization's studies and their overfitting verdicts, check a strategy
-server you run against Fintela's external strategy contract, and propose a new external strategy or a
-study. **The agent never creates anything and never spends tokens.** Each proposal waits in your inbox
-in the Fintela app, and nothing happens until the person who connected the agent confirms it there.
+claude.ai) and it can read your organization's studies and their overfitting verdicts, your library,
+baskets and managed portfolios; check a strategy server you run against Fintela's external strategy
+contract; and propose a new strategy, asset group, fitness function, basket, graduation or study.
+**The agent never creates anything and never spends tokens.** Each proposal waits in your inbox in the
+Fintela app, and nothing happens until the person who connected the agent confirms it there.
 
 > [!NOTE] On for every organization
 > The MCP works for every Fintela organization. Fintela can switch it off for yours if you ask. While
@@ -31,18 +32,19 @@ their ranges. Fintela checks what your server answers, but never asks it which p
 Those come from your agent, and they become the strategy's parameters and the study's search space.
 
 ```text
-your agent ── read ──────────▶ studies, verdicts, trials, your library
+your agent ── read ──────────▶ studies, verdicts, trials, library, baskets, managed portfolios
            ── validate ──────▶ Fintela calls your server's POST /simulate, returns a verdict
            ── propose ───────▶ a proposal in your inbox (nothing created, nothing charged)
-you        ── Confirm ───────▶ app.fintela.io/proposals/<id> → the strategy or study is created
+you        ── Confirm ───────▶ app.fintela.io/proposals/<id> → the strategy, study, basket… is created
 ```
 
 What the agent **cannot** do, by design:
 
 - create, edit, launch or delete anything directly. Writes only happen when you confirm a proposal.
 - spend tokens. A study's cost is quoted on its proposal and charged only when you confirm it.
-- touch brokers, live trading, the portfolio manager or managed portfolios.
-- read market data, tickers, the data explorer, holdings, equity curves or exports.
+- place or cancel orders, touch a broker, or trade live. It can read your managed portfolios and propose
+  baskets and graduations, but it never operates them and never moves real money.
+- read external market data, tickers, the data explorer, brokerage-account holdings or data exports.
 - see your strategy server's credential. You type it into the app yourself (see
   [Protecting your strategy server](#protecting-your-strategy-server)).
 
@@ -80,9 +82,9 @@ On the second step, choose:
 claude.ai marks **Register automatically** as detected, but Fintela doesn't allow anonymous client
 registration, so that option fails. Leave the request headers empty.
 
-Then choose **Connect**. You go through the same Fintela sign-in and consent screen. claude.ai lists 17
-tools: 14 read-only, and 3 under write tools that validate a strategy server or file a proposal. A
-proposal creates nothing and spends nothing until you confirm it in Fintela.
+Then choose **Connect**. You go through the same Fintela sign-in and consent screen. claude.ai lists 39
+tools: 26 read-only, and 13 under write tools — one validates a strategy server, and twelve file a
+proposal. A proposal creates nothing and spends nothing until you confirm it in Fintela.
 
 ## Signing in and consent
 
@@ -99,8 +101,9 @@ rest of Fintela's API, and every request goes through the MCP server's own allow
 
 ## The tools
 
-Seventeen tools. Fourteen only read, and three act: one validates and two propose.
-Your agent reads the full descriptions and argument schemas when it connects. This is the map.
+Thirty-nine tools. Twenty-six only read; one (`validate_resource`) checks a strategy server and creates
+nothing; and twelve file a proposal you confirm in the app. Your agent reads the full descriptions and
+argument schemas when it connects. This is the map.
 
 **Studies and their results**
 
@@ -113,6 +116,8 @@ Your agent reads the full descriptions and argument schemas when it connects. Th
 | `get_trials` | Up to 10 trials in full: metrics per stage, parameter values and overfitting diagnostics. |
 | `get_param_importances` | Which parameters drive the objective and which look overfit. |
 | `get_study_errors` | Why trials failed, grouped by kind, with a diagnostic for the first ones. |
+| `get_trial_metrics` | One trial's backtest metrics over an explicit date window. |
+| `get_trial_trades` | One trial's backtest trades — the round-trips its optimization recorded. |
 
 **Your library**
 
@@ -120,24 +125,49 @@ Your agent reads the full descriptions and argument schemas when it connects. Th
 |---|---|
 | `list_strategies` | Your strategies: name, type, declared parameters and how many studies use each. For an external strategy, its endpoint (origin and path), timeout and concurrency. For a strategy whose code reads benchmarks, which ones, in order. Code is never returned. |
 | `list_asset_groups` | Your asset groups: asset class, exchanges, a ticker count and a sample. |
+| `list_groupings` | Fintela's platform groupings — the ready-made universes (an index, a sector, an FX set) an asset group can be built from, with each one's cluster type. |
 | `list_fitness_functions` | Your fitness functions and Fintela's built-in ones, with the metric each optimizes. For a custom one whose code reads benchmarks, which ones, in order. |
 | `list_benchmarks` | Fintela's shortlist of benchmark instruments: code and exchange, label, the asset class each one is a benchmark for, whether it is that class's default, and the price history Fintela holds. Any ticker Fintela tracks with price history also works as a benchmark. |
-| `list_metrics` | The metrics Fintela computes for every trial, with units and direction. These are the names the trial tools take. |
-| `get_resource_contract` | `kind=external_strategy`: the contract your server must meet. It covers the request `POST <endpoint>/simulate` receives and the answer it must give, the checks validation runs, the endpoint rules, and what a study's daily update sends. Have your agent read it before it writes a strategy server. |
+| `list_metrics` | The metrics Fintela computes for every trial, with units and direction. These are the names the trial and portfolio tools take. |
+| `get_resource_contract` | The contract a resource you build must meet, exactly as Fintela checks it. `kind=external_strategy`: the request `POST <endpoint>/simulate` receives, the answer it must give, the checks validation runs, and what a daily update sends. Have your agent read it before it writes a strategy server. |
 
-**Your proposals**
+**Baskets and managed portfolios**
+
+| Tool | What it returns |
+|---|---|
+| `list_baskets` | Your organization's Portfolio-Manager groups (baskets), newest first: name, members and allocation. |
+| `get_basket` | One basket's composition: its member managed portfolios and trials, each with its weight and role. |
+| `list_graduated_portfolios` | Your organization's graduated (managed) portfolios — promoted from a study trial and tracked on their own. |
+| `get_portfolio` | One graduated (managed) portfolio in detail: its current positions and how it is configured. |
+| `get_portfolio_metrics` | One managed portfolio's performance metrics over a window (default: its live window). |
+| `get_portfolio_trades` | One managed portfolio's trades — its paper or live round-trips. |
+| `get_portfolio_windows` | The windows that frame one managed portfolio in time (`train`, validation, out-of-sample, live). |
+| `get_portfolio_code` | The code behind one managed portfolio. For an internal strategy whose code is yours, it is returned; an external strategy's code stays on your server. |
+
+**Your proposals and how to act**
 
 | Tool | What it returns |
 |---|---|
 | `get_proposals` | Your proposals and where each one stands: `pending` (waiting on you), `executing` (being created after your confirmation), `executed`, `failed`, `cancelled`, `skipped` (not run because an earlier step of the same confirmation failed) or `expired`. |
+| `get_manual_action` | When you ask to trade or operate a strategy live, connect a brokerage account, or do anything the MCP can't, the exact steps to follow yourself in the Fintela app. |
 
-**Acting**
+**Acting** — every one of these files a proposal you confirm in the app; nothing is created directly.
 
 | Tool | What it does |
 |---|---|
-| `validate_resource` | Checks your strategy server against the contract. Fintela calls its `POST /simulate` two to four times (your window, the window extended, and shorter prefixes of it, which catch look-ahead) and returns a verdict: passed, failed with the reason and the fix, or not evaluated. It's free, and capped per organization and per server host. It waits about 25 seconds, and if the verdict is still `running`, the agent calls again to keep waiting. |
+| `validate_resource` | Checks your strategy server against the contract. Fintela calls its `POST /simulate` two to four times (your window, the window extended, and shorter prefixes of it, which catch look-ahead) and returns a verdict: passed, failed with the reason and the fix, or not evaluated. It's free, and capped per organization and per server host. It waits about 25 seconds, and if the verdict is still `running`, the agent calls again to keep waiting. This is the one write tool that creates nothing. |
 | `propose_resource` | Proposes a new external strategy for your library. The strategy's code stays on your server. |
 | `propose_study` | Proposes an optimization study of a strategy that is already in your library, with its quoted cost. With `launch_now` (the default), confirming saves and launches it and charges the quoted tokens. Without it, the study is saved as a draft and nothing is charged. It sets everything the study wizard sets, listed below. |
+| `propose_asset_group` | Proposes an asset group built from one of Fintela's platform groupings (from `list_groupings`). |
+| `propose_asset_group_from_tickers` | Proposes an asset group built from an explicit list of tickers. |
+| `propose_fitness_function` | Proposes a trade/1 Objective — a fitness function for your library that a study can optimize. |
+| `edit_fitness` | Proposes a full replacement of one of your trade/1 Objective fitness functions. |
+| `propose_basket` | Proposes a Portfolio-Manager basket — graduated portfolios and/or study trials invested together under one allocation. |
+| `edit_basket` | Proposes an edit to one of your baskets: its membership, allocation or rebalance cadence. |
+| `propose_graduation` | Proposes graduating a study trial into a durable, study-independent managed portfolio. |
+| `duplicate_strategy` | Proposes a copy of a strategy already in your library. |
+| `duplicate_fitness` | Proposes a copy of a fitness function already in your library. |
+| `duplicate_asset_group` | Proposes a copy of an asset group already in your library. |
 
 A brand-new strategy and its first study take **two approvals**. `propose_study` needs a strategy that
 already exists, so you confirm the strategy first.

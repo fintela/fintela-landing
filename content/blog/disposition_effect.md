@@ -8,7 +8,7 @@ tags: Research
 published: true
 ---
 
-![Prospect theory value function, concave and shallow for gains, convex and about twice as steep for losses, meeting at a reference point.](https://i.ibb.co/NgkmdGHW/disposition-effect-prospect-theory.png)
+![Prospect theory value function, concave and shallow for gains, convex and about twice as steep for losses, meeting at a reference point.](covers/disposition-effect-prospect-theory.png)
 
 Ask a trader whether they would rather lock in a gain or avoid booking a loss and most will say they treat both the same. Their account history usually says otherwise. Across decades of brokerage data, investors realize winning positions at a noticeably higher rate than losing ones, which is the opposite of what a tax-aware or return-maximizing investor would do. Shefrin and Statman named this the disposition effect in 1985, and it has been replicated in so many markets since that the more interesting question is no longer whether it exists but what it costs.
 
