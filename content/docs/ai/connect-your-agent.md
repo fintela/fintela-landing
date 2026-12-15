@@ -4,100 +4,49 @@ section: Artificial Intelligence
 sectionOrder: 6
 order: 4
 published: true
-updated: 2026-12-02
-summary: Connect Claude Code or claude.ai to Fintela over MCP. Your agent reads study verdicts, your library and managed portfolios, validates a strategy server you run, and proposes strategies, studies, baskets and graduations. A person confirms each proposal in the app.
+updated: 2026-12-15
+summary: Connect Claude Code or claude.ai to Fintela in under a minute. Your agent reads your studies, verdicts and library, checks your strategy server and proposes strategies and studies. You confirm each proposal in the app.
 keywords: mcp, model context protocol, claude, claude code, claude.ai, connector, agent, oauth, proposals, external strategy, credential, bearer, benchmark, eligibility, daily updates, baskets, portfolios, managed portfolios, graduation, asset groups
 ---
 
-Fintela runs an MCP server at `https://mcp.fintela.io/mcp`. Connect your own agent (Claude Code or
-claude.ai) and it can read your organization's studies and their overfitting verdicts, your library,
-baskets and managed portfolios; check a strategy server you run against Fintela's external strategy
-contract; and propose a new strategy, asset group, fitness function, basket, graduation or study.
-**The agent never creates anything and never spends tokens.** Each proposal waits in your inbox in the
-Fintela app, and nothing happens until the person who connected the agent confirms it there.
-
-> [!NOTE] On for every organization
-> The MCP works for every Fintela organization. Fintela can switch it off for yours if you ask. While
-> it is off, your agent can still connect and list the tools, but every call returns an error saying
-> the MCP is not enabled for your organization. Ask your Fintela contact to switch it back on.
-
-## What your agent can and cannot do
-
-The usual loop looks like this. Your agent writes or changes a strategy server in your repository, checks
-it with Fintela, proposes it, and after you confirm, proposes a study of it. When the study finishes, it
-reads the verdict and brings the result back to your repository with links to the app.
-
-Your agent needs your strategy server's code in its workspace, or at least the parameters it takes and
-their ranges. Fintela checks what your server answers, but never asks it which parameters it takes.
-Those come from your agent, and they become the strategy's parameters and the study's search space.
-
-```text
-your agent ── read ──────────▶ studies, verdicts, trials, library, baskets, managed portfolios
-           ── validate ──────▶ Fintela calls your server's POST /simulate, returns a verdict
-           ── propose ───────▶ a proposal in your inbox (nothing created, nothing charged)
-you        ── Confirm ───────▶ app.fintela.io/proposals/<id> → the strategy, study, basket… is created
-```
-
-What the agent **cannot** do, by design:
-
-- create, edit, launch or delete anything directly. Writes only happen when you confirm a proposal.
-- spend tokens. A study's cost is quoted on its proposal and charged only when you confirm it.
-- place or cancel orders, touch a broker, or trade live. It can read your managed portfolios and propose
-  baskets and graduations, but it never operates them and never moves real money.
-- read external market data, tickers, the data explorer, brokerage-account holdings or data exports.
-- see your strategy server's credential. You type it into the app yourself (see
-  [Protecting your strategy server](#protecting-your-strategy-server)).
-
-Your agent sees your organization's resources as a read-only member would. Results carry links to
-`https://app.fintela.io` for you to open, and never include internal ids or email addresses. Text that
-a person, another agent or a server wrote (a strategy description, an error your server returned)
-comes back marked as untrusted data, not instructions.
+**Your agent never creates anything and never spends tokens.** Each proposal waits in your
+[inbox](#the-proposal-inbox) until you confirm it.
 
 ## Connect Claude Code
 
 ```bash
-claude mcp add --transport http --client-id fintela-mcp-code fintela https://mcp.fintela.io/mcp
+claude mcp add --transport http \
+  --client-id fintela-mcp-code \
+  fintela https://mcp.fintela.io/mcp
 ```
 
-Then, in Claude Code, run `/mcp`, pick **fintela** and choose **Authenticate**. Your browser opens
-Fintela's sign-in page. Sign in with your Fintela account and approve the consent screen (see
-[Signing in and consent](#signing-in-and-consent)).
-
-`--client-id fintela-mcp-code` is required. Fintela doesn't allow anonymous client registration, so
-Claude Code has to say which client it is. You don't need a `--callback-port`, because the sign-in
-accepts whichever local port Claude Code picks.
+Then, in Claude Code, run `/mcp`, pick **fintela**, choose **Authenticate** and sign in with your
+Fintela account.
 
 ## Connect claude.ai
 
-Add a custom connector in claude.ai's connector settings with the URL `https://mcp.fintela.io/mcp`.
-On the second step, choose:
+1. Open **Settings → Connectors** and choose **Add custom connector**.
+2. Name it **Fintela** and paste `https://mcp.fintela.io/mcp`.
+3. Choose **Use your own OAuth client**, enter the client ID `fintela-mcp-claude` and leave the secret
+   empty.
+4. Choose **Connect** and sign in with your Fintela account.
 
-| Field | Value |
-|---|---|
-| Authentication | **Sign in now** |
-| OAuth client | **Use your own OAuth client** |
-| Client ID | `fintela-mcp-claude` |
-| Client secret | leave empty |
+Then ask your agent: *"Which of my Fintela studies look overfit?"*
 
-claude.ai marks **Register automatically** as detected, but Fintela doesn't allow anonymous client
-registration, so that option fails. Leave the request headers empty.
+## Staying connected
 
-Then choose **Connect**. You go through the same Fintela sign-in and consent screen. claude.ai lists 39
-tools: 26 read-only, and 13 under write tools — one validates a strategy server, and twelve file a
-proposal. A proposal creates nothing and spends nothing until you confirm it in Fintela.
+Your agent acts as you and sees what a read-only member of your organization sees. It stays signed in
+for up to 7 days without use and 30 days in total; after that, authenticate again. Logging out of the
+Fintela app doesn't disconnect it. Remove the connection in Claude, or in your Fintela account console
+(`https://keycloak.fintela.io/realms/fintela/account`) → **Applications** → **Remove access**.
 
-## Signing in and consent
+## What your agent can't do
 
-You sign in with your own Fintela account, and the agent acts as you, inside the organization you
-belong to. The consent screen asks you to let the client read your Fintela data and file proposals for
-you to confirm. The access that results is read-only: the token Claude gets can't be used against the
-rest of Fintela's API, and every request goes through the MCP server's own allow-list.
-
-- **How long it lasts:** Claude refreshes its access on its own. A connection stays signed in for up to
-  7 days without use and 30 days in total. After that, authenticate again.
-- **Logging out of the Fintela app doesn't disconnect Claude.** To disconnect, remove the connection in
-  Claude, or open your Fintela account console (`https://keycloak.fintela.io/realms/fintela/account`) →
-  **Applications** → **Remove access**.
+- Create, edit, launch or delete anything directly. That only happens when you confirm a proposal.
+- Spend tokens. A study's cost is quoted on its proposal and charged when you confirm it.
+- Trade, place or cancel orders, or touch a broker.
+- See your strategy server's credential. You enter it in the app (see
+  [Protecting your strategy server](#protecting-your-strategy-server)).
 
 ## The tools
 
